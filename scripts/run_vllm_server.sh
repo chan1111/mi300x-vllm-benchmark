@@ -7,8 +7,10 @@
 # Env vars:
 #   MODEL            (required) Hugging Face model id or local path
 #   PORT             default 8000
-#   DTYPE            default bfloat16
-#   QUANTIZATION     optional, e.g. fp8 (leave empty for a plain BF16 run;
+#   DTYPE            default bfloat16, or auto when QUANTIZATION is
+#                    fp8/ptpc_fp8 (per AMD ROCm vLLM guidance)
+#   QUANTIZATION     optional, e.g. fp8 for on-the-fly FP8 quantization of
+#                    a BF16 checkpoint (leave empty for a plain BF16 run;
 #                    for an FP8 checkpoint model, vLLM usually auto-detects)
 #   PREFIX_CACHING   on | off   (default off; note vLLM V1 enables prefix
 #                    caching by default, so "off" must be explicit)
@@ -19,8 +21,13 @@ set -euo pipefail
 
 : "${MODEL:?Set MODEL, e.g. MODEL=Qwen/Qwen2.5-32B-Instruct}"
 PORT="${PORT:-8000}"
-DTYPE="${DTYPE:-bfloat16}"
 QUANTIZATION="${QUANTIZATION:-}"
+if [[ -z "${DTYPE:-}" ]]; then
+  case "$QUANTIZATION" in
+    fp8|ptpc_fp8) DTYPE="auto" ;;
+    *) DTYPE="bfloat16" ;;
+  esac
+fi
 PREFIX_CACHING="${PREFIX_CACHING:-off}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
 GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.90}"

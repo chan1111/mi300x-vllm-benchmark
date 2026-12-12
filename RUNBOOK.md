@@ -25,7 +25,8 @@ rent those for Phase A.
       Cloud credit first, then RunPod / DigitalOcean / Hot Aisle).
 - [ ] Confirm the model is downloadable without gated-access approval:
       sanity `Qwen/Qwen2.5-7B-Instruct`, main `Qwen/Qwen2.5-32B-Instruct`.
-      Decide the FP8 checkpoint now (or accept skipping A2).
+      A2 FP8 needs no separate checkpoint: it quantizes the same BF16
+      weights on the fly (`--quantization fp8`, supported on MI300X).
 - [ ] Copy this folder to the instance plan: `scp -r` or `git clone`
       once the repo exists. Know the exact command before you rent.
 - [ ] Set a phone timer for the hard stop. Decide it now, not mid-run.
@@ -49,10 +50,9 @@ installs on a paid clock.
 # Full Phase A (A0 sanity -> A1 baseline -> A3 prefix -> A4 long ctx -> A2 FP8)
 MODEL=Qwen/Qwen2.5-32B-Instruct ./scripts/run_phase_a.sh
 
-# With FP8 comparison:
-MODEL=Qwen/Qwen2.5-32B-Instruct \
-MODEL_FP8=<fp8-checkpoint> \
-./scripts/run_phase_a.sh
+# A2 FP8 runs by default via on-the-fly quantization of the same model.
+# Optional overrides: MODEL_FP8=<fp8-checkpoint> for a pre-quantized
+# checkpoint instead, or SKIP_FP8=1 to skip A2.
 
 # Short on time/money: smaller sweep
 QUICK=1 MODEL=Qwen/Qwen2.5-32B-Instruct ./scripts/run_phase_a.sh

@@ -6,7 +6,9 @@
 #   A1  baseline BF16, prefix caching off, concurrency 1/4/16/64
 #   A3  prefix caching on vs off, shared-prefix workload
 #   A4  long context (~8k input), concurrency 1/4
-#   A2  FP8 comparison                     (only if MODEL_FP8 is set)
+#   A2  FP8 comparison                     (on-the-fly FP8 from MODEL by
+#                                           default; a pre-quantized
+#                                           MODEL_FP8 checkpoint overrides)
 #
 # The server is restarted between configurations so settings never leak
 # across experiments. Every run writes raw CSV + summary JSON under
@@ -15,7 +17,9 @@
 # Usage:
 #   MODEL=Qwen/Qwen2.5-32B-Instruct ./scripts/run_phase_a.sh
 #   QUICK=1 MODEL=... ./scripts/run_phase_a.sh     # smaller sweep, ~1/3 time
-#   MODEL=... MODEL_FP8=Qwen/Qwen2.5-32B-Instruct-FP8 ./scripts/run_phase_a.sh
+#   MODEL=... ./scripts/run_phase_a.sh   # A2 uses on-the-fly FP8, no extra download
+#   MODEL=... MODEL_FP8=<fp8-checkpoint> ./scripts/run_phase_a.sh  # pre-quantized instead
+#   SKIP_FP8=1 MODEL=... ./scripts/run_phase_a.sh                 # skip A2 entirely
 #
 # Before renting: read RUNBOOK.md. Set a timer. Terminate the instance
 # right after downloading results/.
@@ -124,8 +128,14 @@ bench "a3-prefix-on-shared-c4" "$MODEL" 4 2048 shared
 bench "a3-prefix-on-unique-c4" "$MODEL" 4 2048
 stop_server
 
-# --- A2: FP8 comparison (optional) -----------------------------------------
-if [[ -n "$MODEL_FP8" ]]; then
+# --- A2: FP8 comparison ----------------------------------------------------
+# Default: on-the-fly FP8 quantization of the same BF16 checkpoint
+# (--quantization fp8, supported on MI300X via ROCm). Same weights as A1,
+# no second ~32 GB checkpoint download on a paid clock. Set MODEL_FP8 to
+# benchmark a pre-quantized checkpoint instead, SKIP_FP8=1 to skip A2.
+if [[ "${SKIP_FP8:-0}" == "1" ]]; then
+  echo "SKIP_FP8=1; skipping A2 FP8 comparison."
+elif [[ -n "$MODEL_FP8" ]]; then
   if start_server "$MODEL_FP8" off "a2-fp8"; then
     bench "a2-fp8-c1" "$MODEL_FP8" 1 512
     bench "a2-fp8-c16" "$MODEL_FP8" 16 512
@@ -134,7 +144,13 @@ if [[ -n "$MODEL_FP8" ]]; then
     echo "FP8 server failed to start; record this in notes/failures-and-limitations.md"
   fi
 else
-  echo "MODEL_FP8 not set; skipping A2 FP8 comparison."
+  if start_server "$MODEL" off "a2-fp8" "fp8"; then
+    bench "a2-fp8-c1" "$MODEL" 1 512
+    bench "a2-fp8-c16" "$MODEL" 16 512
+    stop_server
+  else
+    echo "FP8 server failed to start; record this in notes/failures-and-limitations.md"
+  fi
 fi
 
 echo

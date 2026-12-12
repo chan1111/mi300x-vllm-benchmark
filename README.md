@@ -77,9 +77,10 @@ Failures stay in the repo; they are part of the evidence._
   Prompt token counts are recorded from server usage, not assumed.
 - Cloud instance performance may differ from bare metal; provider and
   instance type will be recorded in `results/env.txt`.
-- FP8 comparison depends on checkpoint/ROCm support at run time; if the
-  FP8 path fails, that failure is reported instead of worked around
-  silently.
+- FP8 comparison uses on-the-fly quantization of the same BF16 checkpoint
+  (`--quantization fp8`), so it measures the quantization path, not a
+  separately calibrated checkpoint. If the FP8 path fails at run time,
+  that failure is reported instead of worked around silently.
 
 ## Phase B: multi-GPU (scripts ready)
 

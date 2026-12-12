@@ -1,0 +1,7 @@
+# Model weights and caches never go in the repo
+*.safetensors
+*.bin
+.cache/
+__pycache__/
+# Server logs are kept locally; publish only if small and useful
+results/phase-a-raw/logs/
